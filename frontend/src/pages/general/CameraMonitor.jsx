@@ -26,7 +26,6 @@ export default function CameraMonitor() {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    document.title = 'PeriVue — Camera monitor'
     const channel = new BroadcastChannel(MONITOR_CHANNEL)
     channelRef.current = channel
     let drawing = false

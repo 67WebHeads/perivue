@@ -122,15 +122,59 @@ class PatientWriteValidationMixin:
 
 
 class PatientCreateSerializer(PatientWriteValidationMixin, serializers.ModelSerializer):
+    birth_date = serializers.DateField(
+        required=True,
+        allow_null=False,
+        input_formats=["%Y-%m-%d"],
+        error_messages={
+            "required": "Date of birth is required.",
+            "null": "Date of birth is required.",
+            "invalid": "Choose a valid date of birth.",
+        },
+    )
+
     class Meta:
         model = Patient
         fields = PATIENT_WRITE_FIELDS
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        required_fields = {
+            "first_name": "First name is required.",
+            "last_name": "Last name is required.",
+            "birth_date": "Date of birth is required.",
+            "phone": "Phone number is required.",
+            "email": "Email is required.",
+            "assigned_doctor": "Assigned doctor is required.",
+            "visual_condition": "Visual condition is required. Enter None if not applicable.",
+            "case_history": "Case history is required. Enter None if not applicable.",
+        }
+        errors = {
+            field: message
+            for field, message in required_fields.items()
+            if attrs.get(field) in (None, "")
+        }
+        if attrs.get("sex") in (None, "", "U"):
+            errors["sex"] = "Sex is required."
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
     def create(self, validated_data):
         return Patient.objects.create(**validated_data)
 
 
 class PatientUpdateSerializer(PatientWriteValidationMixin, serializers.ModelSerializer):
+    birth_date = serializers.DateField(
+        required=False,
+        allow_null=False,
+        input_formats=["%Y-%m-%d"],
+        error_messages={
+            "null": "Date of birth is required.",
+            "invalid": "Choose a valid date of birth.",
+        },
+    )
+
     class Meta:
         model = Patient
         fields = PATIENT_WRITE_FIELDS
