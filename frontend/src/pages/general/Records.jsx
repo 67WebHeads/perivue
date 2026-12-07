@@ -6,6 +6,7 @@ import { cachedFetch, invalidate, invalidatePrefix } from '../../cache/Apicache'
 import { useToast } from '../../context/ToastContext';
 import {
   apiErrorMessage,
+  getTodayInputValue,
   INPUT_LIMITS,
   sanitizeName,
   sanitizePhone,
@@ -32,9 +33,14 @@ function getInitials(name = "") {
   return name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase();
 }
 
+function formatBirthDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+  return match ? `${match[2]}/${match[3]}/${match[1]}` : "—";
+}
+
 const emptyForm = {
   first_name: "", last_name: "", birth_date: "", phone: "",
-  email: "", assigned_doctor: "", sex: "U",
+  email: "", assigned_doctor: "", sex: "",
   visual_condition: "", case_history: "", notes: "",
 };
 
@@ -108,7 +114,6 @@ const SEX_OPTIONS = [
   { value: "M", label: "Male" },
   { value: "F", label: "Female" },
   { value: "X", label: "Other" },
-  { value: "U", label: "Unknown" },
 ];
 
 const SORT_OPTIONS = [
@@ -184,6 +189,7 @@ export default function Records() {
   const { authFetch } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const todayInputValue = getTodayInputValue();
 
   const [patients, setPatients]           = useState([]);
   const [staff, setStaff]                 = useState([]);
@@ -247,6 +253,7 @@ export default function Records() {
     if (name === "first_name" || name === "last_name") value = sanitizeName(value);
     if (name === "phone") value = sanitizePhone(value);
     setForm(prev => ({ ...prev, [name]: value }));
+    setError(null);
   }
 
   async function handleSaveNewPatient(startTest = false) {
@@ -310,6 +317,7 @@ export default function Records() {
     if (name === "first_name" || name === "last_name") value = sanitizeName(value);
     if (name === "phone") value = sanitizePhone(value);
     setEditForm(prev => ({ ...prev, [name]: value }));
+    setEditError(null);
   }
 
   function handleCancelEdit() { setIsEditing(false); setEditError(null); }
@@ -501,7 +509,7 @@ export default function Records() {
                     { label: "Phone",           value: selected.phone           || "—" },
                     { label: "Sex",             value: selected.sex             || "—" },
                     { label: "Age",             value: selected.age != null ? `${selected.age} yrs old` : "—" },
-                    { label: "Date of birth",   value: selected.birth_date      || "—" },
+                    { label: "Date of birth",   value: formatBirthDate(selected.birth_date) },
                     { label: "Assigned doctor", value: selected.assigned_doctor || "—" },
                     { label: "Patient since",   value: new Date(selected.created_at).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" }) },
                   ].map(({ label, value }) => (
@@ -572,50 +580,50 @@ export default function Records() {
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>First name</label>
+                      <label className={labelClass}>First name *</label>
                       <input type="text" name="first_name" value={editForm.first_name} onChange={handleEditChange} required maxLength={INPUT_LIMITS.name} autoComplete="given-name" className={inputClass} />
                     </div>
                     <div>
-                      <label className={labelClass}>Last name</label>
+                      <label className={labelClass}>Last name *</label>
                       <input type="text" name="last_name" value={editForm.last_name} onChange={handleEditChange} required maxLength={INPUT_LIMITS.name} autoComplete="family-name" className={inputClass} />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>Date of birth</label>
+                      <label className={labelClass}>Date of birth * <span className="normal-case tracking-normal text-white/25">(MM/DD/YYYY)</span></label>
                       <input type="date" name="birth_date" value={editForm.birth_date} onChange={handleEditChange}
-                        max={new Date().toISOString().slice(0, 10)}
+                        required max={todayInputValue} lang="en-US"
                         className={inputClass + " [color-scheme:dark]"} />
                     </div>
                     <div>
-                      <label className={labelClass}>Sex</label>
-                      <CustomSelect name="sex" value={editForm.sex} onChange={handleEditChange} options={SEX_OPTIONS} />
+                      <label className={labelClass}>Sex *</label>
+                      <CustomSelect name="sex" value={editForm.sex} onChange={handleEditChange} options={SEX_OPTIONS} placeholder="Select sex" ariaLabel="Sex" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>Phone</label>
-                      <input type="tel" name="phone" value={editForm.phone} onChange={handleEditChange} placeholder="09XXXXXXXXX" maxLength={INPUT_LIMITS.phone} inputMode="numeric" autoComplete="tel" className={inputClass} />
+                      <label className={labelClass}>Phone *</label>
+                      <input type="tel" name="phone" value={editForm.phone} onChange={handleEditChange} placeholder="09XXXXXXXXX" required maxLength={INPUT_LIMITS.phone} inputMode="numeric" autoComplete="tel" className={inputClass} />
                     </div>
                     <div>
-                      <label className={labelClass}>Email</label>
-                      <input type="email" name="email" value={editForm.email} onChange={handleEditChange} placeholder="name@gmail.com" maxLength={INPUT_LIMITS.email} autoComplete="email" className={inputClass} />
+                      <label className={labelClass}>Email *</label>
+                      <input type="email" name="email" value={editForm.email} onChange={handleEditChange} placeholder="name@gmail.com" required maxLength={INPUT_LIMITS.email} autoComplete="email" className={inputClass} />
                     </div>
                   </div>
                   <div>
-                    <label className={labelClass}>Assigned doctor</label>
+                    <label className={labelClass}>Assigned doctor *</label>
                     <CustomSelect name="assigned_doctor" value={editForm.assigned_doctor} onChange={handleEditChange}
-                      options={staffOptions} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} />
+                      options={staffOptions.filter(option => option.value)} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} ariaLabel="Assigned doctor" />
                   </div>
                   <div>
-                    <label className={labelClass}>Visual condition</label>
+                    <label className={labelClass}>Visual condition *</label>
                     <textarea name="visual_condition" value={editForm.visual_condition} onChange={handleEditChange}
-                      rows={3} maxLength={INPUT_LIMITS.longText} placeholder="e.g. Myopia, Glaucoma suspect..." className={textareaClass} />
+                      rows={3} required maxLength={INPUT_LIMITS.longText} placeholder="Enter None if there is no known condition" className={textareaClass} />
                   </div>
                   <div>
-                    <label className={labelClass}>Case history</label>
+                    <label className={labelClass}>Case history *</label>
                     <textarea name="case_history" value={editForm.case_history} onChange={handleEditChange}
-                      rows={3} maxLength={INPUT_LIMITS.longText} placeholder="e.g. Previous surgeries, past diagnoses..." className={textareaClass} />
+                      rows={3} required maxLength={INPUT_LIMITS.longText} placeholder="Enter None if there is no relevant history" className={textareaClass} />
                   </div>
                 </div>
               </>
@@ -654,50 +662,50 @@ export default function Records() {
             )}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>First name</label>
+                <label className={labelClass}>First name *</label>
                 <input type="text" name="first_name" value={form.first_name} onChange={handleFormChange} placeholder="e.g. Maria" required maxLength={INPUT_LIMITS.name} autoComplete="given-name" className={inputClass} />
               </div>
               <div>
-                <label className={labelClass}>Last name</label>
+                <label className={labelClass}>Last name *</label>
                 <input type="text" name="last_name" value={form.last_name} onChange={handleFormChange} placeholder="e.g. Santos" required maxLength={INPUT_LIMITS.name} autoComplete="family-name" className={inputClass} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Date of birth</label>
+                <label className={labelClass}>Date of birth * <span className="normal-case tracking-normal text-white/25">(MM/DD/YYYY)</span></label>
                 <input type="date" name="birth_date" value={form.birth_date} onChange={handleFormChange}
-                  max={new Date().toISOString().slice(0, 10)}
+                  required max={todayInputValue} lang="en-US"
                   className={inputClass + " [color-scheme:dark]"} />
               </div>
               <div>
-                <label className={labelClass}>Sex</label>
-                <CustomSelect name="sex" value={form.sex} onChange={handleFormChange} options={SEX_OPTIONS} />
+                <label className={labelClass}>Sex *</label>
+                <CustomSelect name="sex" value={form.sex} onChange={handleFormChange} options={SEX_OPTIONS} placeholder="Select sex" ariaLabel="Sex" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Phone</label>
-                <input type="tel" name="phone" value={form.phone} onChange={handleFormChange} placeholder="09XXXXXXXXX" maxLength={INPUT_LIMITS.phone} inputMode="numeric" autoComplete="tel" className={inputClass} />
+                <label className={labelClass}>Phone *</label>
+                <input type="tel" name="phone" value={form.phone} onChange={handleFormChange} placeholder="09XXXXXXXXX" required maxLength={INPUT_LIMITS.phone} inputMode="numeric" autoComplete="tel" className={inputClass} />
               </div>
               <div>
-                <label className={labelClass}>Email</label>
-                <input type="email" name="email" value={form.email} onChange={handleFormChange} placeholder="name@gmail.com" maxLength={INPUT_LIMITS.email} autoComplete="email" className={inputClass} />
+                <label className={labelClass}>Email *</label>
+                <input type="email" name="email" value={form.email} onChange={handleFormChange} placeholder="name@gmail.com" required maxLength={INPUT_LIMITS.email} autoComplete="email" className={inputClass} />
               </div>
             </div>
             <div>
-              <label className={labelClass}>Assigned doctor</label>
+              <label className={labelClass}>Assigned doctor *</label>
               <CustomSelect name="assigned_doctor" value={form.assigned_doctor} onChange={handleFormChange}
-                options={staffOptions} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} />
+                options={staffOptions.filter(option => option.value)} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} ariaLabel="Assigned doctor" />
             </div>
             <div>
-              <label className={labelClass}>Visual condition</label>
+              <label className={labelClass}>Visual condition *</label>
               <textarea name="visual_condition" value={form.visual_condition} onChange={handleFormChange}
-                rows={3} maxLength={INPUT_LIMITS.longText} placeholder="e.g. Myopia, Glaucoma suspect, Diabetic retinopathy..." className={textareaClass} />
+                rows={3} required maxLength={INPUT_LIMITS.longText} placeholder="Enter None if there is no known condition" className={textareaClass} />
             </div>
             <div>
-              <label className={labelClass}>Case history</label>
+              <label className={labelClass}>Case history *</label>
               <textarea name="case_history" value={form.case_history} onChange={handleFormChange}
-                rows={3} maxLength={INPUT_LIMITS.longText} placeholder="e.g. Previous surgeries, past diagnoses, relevant medical history..." className={textareaClass} />
+                rows={3} required maxLength={INPUT_LIMITS.longText} placeholder="Enter None if there is no relevant history" className={textareaClass} />
             </div>
           </div>
 

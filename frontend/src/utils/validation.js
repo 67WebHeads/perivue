@@ -22,6 +22,12 @@ export function sanitizePhone(value) {
   return value.replace(/\D/g, "").slice(0, INPUT_LIMITS.phone);
 }
 
+export function getTodayInputValue() {
+  const now = new Date();
+  const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return localTime.toISOString().slice(0, 10);
+}
+
 export function validateName(value, label = "Name", maxLength = INPUT_LIMITS.name) {
   const cleaned = value.trim();
   if (!cleaned) return `${label} is required.`;
@@ -34,7 +40,7 @@ export function validateName(value, label = "Name", maxLength = INPUT_LIMITS.nam
 
 export function validatePhone(value) {
   const cleaned = value.trim();
-  if (!cleaned) return null;
+  if (!cleaned) return "Phone number is required.";
   return PHONE_PATTERN.test(cleaned)
     ? null
     : "Phone number must contain exactly 11 digits and start with 09.";
@@ -42,10 +48,34 @@ export function validatePhone(value) {
 
 export function validateGmail(value) {
   const cleaned = value.trim();
-  if (!cleaned) return null;
+  if (!cleaned) return "Email is required.";
   return GMAIL_PATTERN.test(cleaned)
     ? null
     : "Email must be a valid @gmail.com address.";
+}
+
+export function validateBirthDate(value) {
+  if (!value) return "Date of birth is required.";
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "Choose a valid date of birth (MM/DD/YYYY).";
+
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const date = new Date(year, month - 1, day);
+  const isRealDate =
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
+
+  if (!isRealDate) return "Choose a valid date of birth (MM/DD/YYYY).";
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (date > today) return "Date of birth cannot be in the future.";
+  return null;
 }
 
 export function validateCeuEmail(value) {
@@ -60,13 +90,14 @@ export function validatePatientForm(form) {
   const validations = [
     validateName(form.first_name, "First name"),
     validateName(form.last_name, "Last name"),
+    validateBirthDate(form.birth_date),
+    !form.sex || form.sex === "U" ? "Sex is required." : null,
     validatePhone(form.phone || ""),
     validateGmail(form.email || ""),
+    !(form.assigned_doctor || "").trim() ? "Assigned doctor is required." : null,
+    !(form.visual_condition || "").trim() ? "Visual condition is required." : null,
+    !(form.case_history || "").trim() ? "Case history is required." : null,
   ];
-
-  if (form.birth_date && form.birth_date > new Date().toISOString().slice(0, 10)) {
-    validations.push("Birth date cannot be in the future.");
-  }
 
   for (const [label, value] of [
     ["Visual condition", form.visual_condition],

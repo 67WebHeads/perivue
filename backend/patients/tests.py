@@ -11,6 +11,10 @@ class PatientValidationTests(SimpleTestCase):
             "phone": "09123456789",
             "email": "maria@gmail.com",
             "sex": "F",
+            "birth_date": "2000-01-01",
+            "assigned_doctor": "Dr. Reyes",
+            "visual_condition": "None",
+            "case_history": "None",
         }
         payload.update(overrides)
         return payload
@@ -47,12 +51,51 @@ class PatientValidationTests(SimpleTestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("email", serializer.errors)
 
-    def test_optional_phone_and_email_may_be_blank(self):
+    def test_phone_and_email_are_required(self):
         serializer = PatientCreateSerializer(
             data=self.valid_payload(phone="", email="")
         )
 
-        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("phone", serializer.errors)
+        self.assertIn("email", serializer.errors)
+
+    def test_incomplete_registration_is_rejected(self):
+        serializer = PatientCreateSerializer(data={
+            "first_name": "Maria",
+            "last_name": "Santos",
+            "birth_date": "2000-01-01",
+        })
+
+        self.assertFalse(serializer.is_valid())
+        for field in (
+            "sex",
+            "phone",
+            "email",
+            "assigned_doctor",
+            "visual_condition",
+            "case_history",
+        ):
+            self.assertIn(field, serializer.errors)
+
+    def test_birth_date_is_required(self):
+        serializer = PatientCreateSerializer(
+            data=self.valid_payload(birth_date=None)
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertEqual(
+            str(serializer.errors["birth_date"][0]),
+            "Date of birth is required.",
+        )
+
+    def test_invalid_date_uses_user_facing_message(self):
+        serializer = PatientCreateSerializer(
+            data=self.valid_payload(birth_date="01/01/2000")
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertEqual(str(serializer.errors["birth_date"][0]), "Choose a valid date of birth.")
 
     def test_future_birth_date_is_rejected(self):
         serializer = PatientCreateSerializer(
