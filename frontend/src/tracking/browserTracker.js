@@ -58,12 +58,10 @@ const OCCLUSION_MIN_BASELINE = 8.0
 // Uncalibrated fixation window (baseline-adjusted ratio units)
 const FIX_HALF_H = 0.15
 const FIX_HALF_V = 0.20
-// Half-width of the ratio range that spans the screen — deliberately not the
-// fixation window, so small drift doesn't look like a wild glance
-const GAZE_HALF_H = 0.25
-const GAZE_HALF_V = GAZE_HALF_H * (FIX_HALF_V / FIX_HALF_H)
-// Mirrors the calibrated half-extents in visual_tests/views.py — display only
-const SERVER_FIXATION_HALF_EXTENTS = [0.185, 0.225]
+// Both tracking modes use the central 60% of the preview (see visual_tests/views.py).
+const FIXATION_HALF_EXTENT = 0.30
+const GAZE_HALF_H = FIX_HALF_H / (2 * FIXATION_HALF_EXTENT)
+const GAZE_HALF_V = FIX_HALF_V / (2 * FIXATION_HALF_EXTENT)
 
 const BLACK_FRAME_MEAN = 5.0
 const BAD_THRESHOLD_SECS = 0.5
@@ -602,12 +600,9 @@ export function startBrowserTracker({ runId, eye, apiBase, onStatus, getPreviewC
     }
 
     // Fixation tolerance, in the same normalized space as the gaze marker
-    const [boxH, boxV] = server.calibrated
-      ? SERVER_FIXATION_HALF_EXTENTS
-      : [FIX_HALF_H / (2 * GAZE_HALF_H), FIX_HALF_V / (2 * GAZE_HALF_V)]
     ctx.lineWidth = 1 * dpr
     ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-    ctx.strokeRect((0.5 - boxH) * cw, (0.5 - boxV) * ch, 2 * boxH * cw, 2 * boxV * ch)
+    ctx.strokeRect((0.5 - FIXATION_HALF_EXTENT) * cw, (0.5 - FIXATION_HALF_EXTENT) * ch, 2 * FIXATION_HALF_EXTENT * cw, 2 * FIXATION_HALF_EXTENT * ch)
 
     const useServer = server.calibrated && server.gazeX !== null && server.gazeY !== null
     const gx = (useServer ? server.gazeX : gazeX) * cw

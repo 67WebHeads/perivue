@@ -55,9 +55,8 @@ TRACKER_STALE_SECS = 3.0
 # the fixation window this long — mirrors the runner's own 0.5s debounce so
 # landmark jitter doesn't flicker the verdict while the patient holds still
 FIXATION_GRACE_SECS = 0.5
-# Half-extents of the centred 37%-wide, 45%-tall calibrated gaze box.
-FIXATION_HALF_WIDTH = 0.185
-FIXATION_HALF_HEIGHT = 0.225
+# Match the central 60% shown before and after five-point calibration.
+FIXATION_HALF_EXTENT = 0.30
 
 
 class MediaPipeStartView(APIView):
@@ -608,8 +607,8 @@ def _apply_calibration(calibration, raw_h, raw_v):
         gaze_y = interpolate(spans[1], raw_v, limit_downward_gain=True)
 
         fixating = (
-            0.5 - FIXATION_HALF_WIDTH <= gaze_x <= 0.5 + FIXATION_HALF_WIDTH
-            and 0.5 - FIXATION_HALF_HEIGHT <= gaze_y <= 0.5 + FIXATION_HALF_HEIGHT
+            0.5 - FIXATION_HALF_EXTENT <= gaze_x <= 0.5 + FIXATION_HALF_EXTENT
+            and 0.5 - FIXATION_HALF_EXTENT <= gaze_y <= 0.5 + FIXATION_HALF_EXTENT
         )
         return gaze_x, gaze_y, fixating
     except (KeyError, TypeError, ValueError, ZeroDivisionError):
