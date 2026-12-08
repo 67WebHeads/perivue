@@ -2,6 +2,8 @@ from rest_framework import serializers
 from django.utils import timezone
 from .models import Patient
 
+PRESCRIPTION_FIELDS = ["od_dsph", "od_dcyl", "od_axis", "os_dsph", "os_dcyl", "os_axis"]
+
 PATIENT_WRITE_FIELDS = [
     "first_name",
     "last_name",
@@ -10,6 +12,7 @@ PATIENT_WRITE_FIELDS = [
     "phone",
     "email",
     "assigned_doctor",
+    *PRESCRIPTION_FIELDS,
     "visual_condition",
     "case_history",
     "notes",
@@ -34,6 +37,7 @@ class PatientListSerializer(serializers.ModelSerializer):
             "phone",
             "email",
             "assigned_doctor",
+            *PRESCRIPTION_FIELDS,
             "visual_condition",
             "case_history",
             "notes",
@@ -65,6 +69,7 @@ class PatientDetailSerializer(serializers.ModelSerializer):
             "phone",
             "email",
             "assigned_doctor",
+            *PRESCRIPTION_FIELDS,
             "visual_condition",
             "case_history",
             "notes",
@@ -105,6 +110,19 @@ class PatientWriteValidationMixin:
             if field in attrs and isinstance(attrs[field], str):
                 cleaned = attrs[field].strip()
                 attrs[field] = cleaned or None
+
+        for eye in ("od", "os"):
+            cyl_key, axis_key = f"{eye}_dcyl", f"{eye}_axis"
+            if cyl_key not in attrs and axis_key not in attrs:
+                continue
+            cylinder = attrs.get(cyl_key, getattr(self.instance, cyl_key, None))
+            axis = attrs.get(axis_key, getattr(self.instance, axis_key, None))
+            if cylinder is None or cylinder == 0:
+                if attrs.get(axis_key) not in (None, 0):
+                    raise serializers.ValidationError({axis_key: f"{eye.upper()} axis requires a negative DCYL."})
+                attrs[axis_key] = 0 if cylinder == 0 else None
+            elif not axis:
+                raise serializers.ValidationError({axis_key: f"Enter an {eye.upper()} axis from 1 to 180."})
 
         if attrs.get("email"):
             attrs["email"] = attrs["email"].lower()

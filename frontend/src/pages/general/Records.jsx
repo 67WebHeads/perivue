@@ -44,6 +44,55 @@ const emptyForm = {
   visual_condition: "", case_history: "", notes: "",
 };
 
+const eyes = ["od", "os"];
+const prescriptionFields = [
+  { key: "dsph", label: "DSPH" },
+  { key: "dcyl", label: "DCYL" },
+  { key: "axis", label: "X (axis)" },
+];
+
+function EyePrescription({ patient, onChange }) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className={labelClass}>Eye Prescription</legend>
+      {eyes.map(eye => (
+        <div key={eye} className="grid grid-cols-[2rem_repeat(3,minmax(0,1fr))] items-end gap-2">
+          <span className="pb-2 text-sm text-white/70">{eye.toUpperCase()}</span>
+          {prescriptionFields.map(({ key, label }) => {
+            const name = eye + "_" + key;
+            const value = patient[name];
+            return (
+              <label key={key} className="text-xs text-white/55">
+                {label}
+                {onChange ? (
+                  <input
+                    aria-label={eye.toUpperCase() + " " + label}
+                    className={inputClass + " mt-1 disabled:opacity-50"}
+                    inputMode={key === "axis" ? "numeric" : "text"}
+                    placeholder="—"
+                    value={value ?? ""}
+                    disabled={key === "axis" && !(Number(patient[eye + "_dcyl"]) < 0)}
+                    onChange={e => {
+                      const next = e.target.value;
+                      const changes = { [name]: next || null };
+                      if (key === "dcyl" && !(Number(next) < 0)) {
+                        changes[eye + "_axis"] = next.trim() && Number(next) === 0 ? 0 : null;
+                      } else if (key === "dcyl" && Number(patient[eye + "_axis"]) === 0) {
+                        changes[eye + "_axis"] = null;
+                      }
+                      onChange(changes);
+                    }}
+                  />
+                ) : <span className="block py-2 text-sm text-white/75">{value ?? "—"}</span>}
+              </label>
+            );
+          })}
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
 // ── Custom Select ─────────────────────────────────────────────────────────────
 function CustomSelect({ value, onChange, options, placeholder, name, ariaLabel }) {
   const [open, setOpen] = useState(false);
@@ -305,6 +354,10 @@ export default function Records() {
       first_name: selected.first_name || "", last_name: selected.last_name || "",
       birth_date: selected.birth_date || "", phone: selected.phone || "",
       email: selected.email || "", assigned_doctor: selected.assigned_doctor || "",
+      ...Object.fromEntries(eyes.flatMap(eye => prescriptionFields.map(({ key }) => {
+        const name = eye + "_" + key;
+        return [name, selected[name] ?? null];
+      }))),
       sex: selected.sex || "U", visual_condition: selected.visual_condition || "",
       case_history: selected.case_history || "", notes: selected.notes || "",
     });
@@ -520,6 +573,8 @@ export default function Records() {
                   ))}
                 </div>
 
+                <EyePrescription patient={selected} />
+
                 <div className="border-t border-white/10" />
                 <div>
                   <p className="text-white/30 text-xs uppercase tracking-wider mb-1.5">Visual condition</p>
@@ -615,6 +670,10 @@ export default function Records() {
                     <CustomSelect name="assigned_doctor" value={editForm.assigned_doctor} onChange={handleEditChange}
                       options={staffOptions.filter(option => option.value)} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} ariaLabel="Assigned doctor" />
                   </div>
+                  <EyePrescription patient={editForm} onChange={changes => {
+                    setEditForm(prev => ({ ...prev, ...changes }));
+                    setEditError(null);
+                  }} />
                   <div>
                     <label className={labelClass}>Visual condition *</label>
                     <textarea name="visual_condition" value={editForm.visual_condition} onChange={handleEditChange}
@@ -697,6 +756,10 @@ export default function Records() {
               <CustomSelect name="assigned_doctor" value={form.assigned_doctor} onChange={handleFormChange}
                 options={staffOptions.filter(option => option.value)} placeholder={staff.length === 0 ? "No doctors available" : "Select a doctor"} ariaLabel="Assigned doctor" />
             </div>
+            <EyePrescription patient={form} onChange={changes => {
+              setForm(prev => ({ ...prev, ...changes }));
+              setError(null);
+            }} />
             <div>
               <label className={labelClass}>Visual condition *</label>
               <textarea name="visual_condition" value={form.visual_condition} onChange={handleFormChange}

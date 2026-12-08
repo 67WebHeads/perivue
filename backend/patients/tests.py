@@ -1,6 +1,6 @@
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
-from .serializers import PatientCreateSerializer
+from .serializers import PatientCreateSerializer, PatientDetailSerializer, PatientUpdateSerializer
 
 
 class PatientValidationTests(SimpleTestCase):
@@ -18,6 +18,21 @@ class PatientValidationTests(SimpleTestCase):
         }
         payload.update(overrides)
         return payload
+
+    def test_invalid_prescription(self):
+        for fields, key in [
+            ({"od_dsph": "20.01"}, "od_dsph"),
+            ({"os_dsph": "-20.01"}, "os_dsph"),
+            ({"od_dcyl": "0.01"}, "od_dcyl"),
+            ({"os_dcyl": "-10.01"}, "os_dcyl"),
+            ({"od_dcyl": "-0.25"}, "od_axis"),
+            ({"os_dcyl": "-1", "os_axis": 181}, "os_axis"),
+            ({"od_dcyl": "0", "od_axis": 90}, "od_axis"),
+        ]:
+            with self.subTest(fields=fields):
+                serializer = PatientCreateSerializer(data=self.valid_payload(**fields))
+                self.assertFalse(serializer.is_valid())
+                self.assertIn(key, serializer.errors)
 
     def test_names_reject_numbers(self):
         serializer = PatientCreateSerializer(
@@ -104,3 +119,25 @@ class PatientValidationTests(SimpleTestCase):
 
         self.assertFalse(serializer.is_valid())
         self.assertIn("birth_date", serializer.errors)
+
+class PatientPrescriptionTests(TestCase):
+    def test_prescription_round_trip_and_partial_update(self):
+        from .models import Patient
+
+        patient = Patient.objects.create(first_name="Test", last_name="Patient")
+        self.assertIsNone(PatientDetailSerializer(patient).data["od_dcyl"])
+        update = PatientUpdateSerializer(patient, partial=True, data={
+            "od_dsph": "-20.00", "od_dcyl": "-10.00", "od_axis": 180,
+            "os_dsph": "20.00", "os_dcyl": "0.00",
+        })
+        self.assertTrue(update.is_valid(), update.errors)
+        update.save()
+        patient.refresh_from_db()
+        data = PatientDetailSerializer(patient).data
+        self.assertEqual((data["od_dsph"], data["od_dcyl"], data["od_axis"]), ("-20.00", "-10.00", 180))
+        self.assertEqual((data["os_dsph"], data["os_dcyl"], data["os_axis"]), ("20.00", "0.00", 0))
+        update = PatientUpdateSerializer(patient, data={"od_dcyl": "0"}, partial=True)
+        self.assertTrue(update.is_valid(), update.errors)
+        update.save()
+        patient.refresh_from_db()
+        self.assertEqual(patient.od_axis, 0)
