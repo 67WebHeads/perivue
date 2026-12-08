@@ -1,5 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.core.mail import EmailMessage
 from django.conf import settings
 import ssl
 import smtplib
@@ -18,7 +19,6 @@ import sys
 import os
 import time
 
-from .gmail import ReportEmailError, send_report_via_gmail
 from .models import (
     TestProtocol,
     ProtocolPoint,
@@ -950,7 +950,7 @@ class SessionResultsView(APIView):
 class SessionEmailView(APIView):
     """
     Accepts a multipart upload (pdf file + to/subject/body) and emails the
-    patient's results PDF via Gmail HTTPS or SMTP.
+    patient's results PDF via the configured SMTP backend.
     """
 
     permission_classes = [IsAuthenticated]
@@ -999,20 +999,15 @@ class SessionEmailView(APIView):
             )
             msg.attach(attachment)
 
-            if settings.GMAIL_CLIENT_ID or settings.GMAIL_CLIENT_SECRET or settings.GMAIL_REFRESH_TOKEN:
-                send_report_via_gmail(msg)
-            else:
-                context = ssl.create_default_context(cafile=certifi.where())
-                with smtplib.SMTP(
-                    settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=60
-                ) as smtp:
-                    smtp.ehlo()
-                    smtp.starttls(context=context)
-                    smtp.ehlo()
-                    smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
-                    smtp.send_message(msg)
-        except ReportEmailError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+            context = ssl.create_default_context(cafile=certifi.where())
+            with smtplib.SMTP(
+                settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=60
+            ) as smtp:
+                smtp.ehlo()
+                smtp.starttls(context=context)
+                smtp.ehlo()
+                smtp.login(settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD)
+                smtp.send_message(msg)
         except Exception as e:
             import traceback
             traceback.print_exc()
