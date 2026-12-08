@@ -1247,6 +1247,9 @@ export default function TestScreen() {
   async function runCalibration() {
     calibratingRef.current = true
     let animId = null
+    let calibrated = false
+    const tracker = browserTrackerRef.current
+    tracker?.setBaselineLocked(true)
     try {
       const points = []
 
@@ -1312,18 +1315,20 @@ export default function TestScreen() {
       if (result && result.usable === false) {
         console.warn('Calibration too flat to use:', result)
         setCalibMessage(
-          'Eye movement between the dots was too small to calibrate — ' +
+          'The eye readings did not reliably distinguish the calibration dots — ' +
           'ask the patient to keep their head still and move only their eyes, ' +
           'then calibrate again. Starting without calibration.'
         )
         await new Promise(r => setTimeout(r, 4000))
         return false
       }
+      calibrated = true
       return true
     } catch (err) {
       console.error('Calibration error:', err)
       return false
     } finally {
+      if (!calibrated) tracker?.setBaselineLocked(false)
       if (animId) cancelAnimationFrame(animId)
       calibratingRef.current = false
       setCalibStep(null)
