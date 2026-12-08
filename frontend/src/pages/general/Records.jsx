@@ -46,9 +46,9 @@ const emptyForm = {
 
 const eyes = ["od", "os"];
 const prescriptionFields = [
-  { key: "dsph", label: "DSPH" },
-  { key: "dcyl", label: "DCYL" },
-  { key: "axis", label: "X (axis)" },
+  { key: "dsph", label: "DSPH", inputPattern: /^[+-]?\d*(?:\.\d{0,2})?$/ },
+  { key: "dcyl", label: "DCYL", inputPattern: /^-?\d*(?:\.\d{0,2})?$/ },
+  { key: "axis", label: "X (axis)", inputPattern: /^\d*$/ },
 ];
 
 function EyePrescription({ patient, onChange }) {
@@ -58,7 +58,7 @@ function EyePrescription({ patient, onChange }) {
       {eyes.map(eye => (
         <div key={eye} className="grid grid-cols-[2rem_repeat(3,minmax(0,1fr))] items-end gap-2">
           <span className="pb-2 text-sm text-white/70">{eye.toUpperCase()}</span>
-          {prescriptionFields.map(({ key, label }) => {
+          {prescriptionFields.map(({ key, label, inputPattern }) => {
             const name = eye + "_" + key;
             const value = patient[name];
             return (
@@ -74,6 +74,7 @@ function EyePrescription({ patient, onChange }) {
                     disabled={key === "axis" && !(Number(patient[eye + "_dcyl"]) < 0)}
                     onChange={e => {
                       const next = e.target.value;
+                      if (!inputPattern.test(next)) return;
                       const changes = { [name]: next || null };
                       if (key === "dcyl" && !(Number(next) < 0)) {
                         changes[eye + "_axis"] = next.trim() && Number(next) === 0 ? 0 : null;
