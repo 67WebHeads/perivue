@@ -288,3 +288,8 @@ DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 # Use TLS for port 587
 EMAIL_USE_TLS = True
 EMAIL_USE_SSL = False
+
+# Report emails use Gmail over HTTPS when its OAuth credentials are configured.
+GMAIL_CLIENT_ID = os.getenv("GMAIL_CLIENT_ID", "")
+GMAIL_CLIENT_SECRET = os.getenv("GMAIL_CLIENT_SECRET", "")
+GMAIL_REFRESH_TOKEN = os.getenv("GMAIL_REFRESH_TOKEN", "")
