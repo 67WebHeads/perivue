@@ -86,6 +86,23 @@ export function validateCeuEmail(value) {
     : "Email must be a valid @ceu.edu.ph address.";
 }
 
+function validatePrescription(form, eye) {
+  for (const [field, min, max] of [["dsph", -20, 20], ["dcyl", -10, 0]]) {
+    const value = form[eye + "_" + field];
+    if (value == null || value === "") continue;
+    if (!/^[+-]?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value) || Number(value) < min || Number(value) > max) {
+      return `${eye.toUpperCase()} ${field.toUpperCase()} must be between ${min} and ${max}, with up to two decimal places.`;
+    }
+  }
+  if (Number(form[eye + "_dcyl"]) < 0) {
+    const axis = form[eye + "_axis"];
+    if (!/^\d+$/.test(axis) || Number(axis) < 1 || Number(axis) > 180) {
+      return `Enter a whole-number ${eye.toUpperCase()} axis from 1 to 180.`;
+    }
+  }
+  return null;
+}
+
 export function validatePatientForm(form) {
   const validations = [
     validateName(form.first_name, "First name"),
@@ -95,6 +112,8 @@ export function validatePatientForm(form) {
     validatePhone(form.phone || ""),
     validateGmail(form.email || ""),
     !(form.assigned_doctor || "").trim() ? "Assigned doctor is required." : null,
+    validatePrescription(form, "od"),
+    validatePrescription(form, "os"),
     !(form.visual_condition || "").trim() ? "Visual condition is required." : null,
     !(form.case_history || "").trim() ? "Case history is required." : null,
   ];

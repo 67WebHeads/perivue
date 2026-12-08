@@ -1,4 +1,5 @@
 import uuid
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from config.validators import (
@@ -52,6 +53,28 @@ class Patient(models.Model):
         validators=[validate_gmail],
     )
     assigned_doctor = models.CharField(max_length=128, blank=True, null=True)
+    od_dsph = models.DecimalField(
+        max_digits=4, decimal_places=2,
+        blank=True, null=True, validators=[MinValueValidator(-20), MaxValueValidator(20)],
+    )
+    od_dcyl = models.DecimalField(
+        max_digits=4, decimal_places=2,
+        blank=True, null=True, validators=[MinValueValidator(-10), MaxValueValidator(0)],
+    )
+    od_axis = models.PositiveSmallIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(0), MaxValueValidator(180)],
+    )
+    os_dsph = models.DecimalField(
+        max_digits=4, decimal_places=2,
+        blank=True, null=True, validators=[MinValueValidator(-20), MaxValueValidator(20)],
+    )
+    os_dcyl = models.DecimalField(
+        max_digits=4, decimal_places=2,
+        blank=True, null=True, validators=[MinValueValidator(-10), MaxValueValidator(0)],
+    )
+    os_axis = models.PositiveSmallIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(0), MaxValueValidator(180)],
+    )
     visual_condition = models.TextField(blank=True, null=True)
     case_history = models.TextField(blank=True, null=True)
     notes = models.TextField(blank=True, null=True)

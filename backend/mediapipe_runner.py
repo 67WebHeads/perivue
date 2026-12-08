@@ -296,12 +296,10 @@ def is_fixating(avg_h, avg_v):
 
 
 # ── Gaze estimation (uncalibrated fallback) ───────────────────────────────────
-# Half-width of the ratio range that spans the screen. This is deliberately
-# NOT the fixation window: mapping the window itself onto the full screen made
-# the marker hit the edge of the frame while the patient was still well inside
-# the tolerance, so every small drift looked like a wild sideways glance.
-GAZE_HALF_H = 0.25
-GAZE_HALF_V = GAZE_HALF_H * (FIX_HALF_V / FIX_HALF_H)
+# Both tracking modes use the central 60% of the preview (see visual_tests/views.py).
+FIXATION_HALF_EXTENT = 0.30
+GAZE_HALF_H = FIX_HALF_H / (2 * FIXATION_HALF_EXTENT)
+GAZE_HALF_V = FIX_HALF_V / (2 * FIXATION_HALF_EXTENT)
 
 
 def estimate_gaze(avg_h, avg_v):
@@ -312,12 +310,6 @@ def estimate_gaze(avg_h, avg_v):
     screen_x = 0.5 + (avg_h - 0.5) / (2 * GAZE_HALF_H)
     screen_y = 0.5 + (avg_v - 0.5) / (2 * GAZE_HALF_V)
     return max(0.0, min(1.0, screen_x)), max(0.0, min(1.0, screen_y))
-
-
-# Mirrors the calibrated half-extents in visual_tests/views.py — once a calibration exists
-# the server decides fixation from screen coordinates, so the preview has to
-# draw the server's window rather than this file's. Display only; keep in sync.
-SERVER_FIXATION_HALF_EXTENTS = (0.185, 0.225)
 
 
 # ── POST to Django ────────────────────────────────────────────────────────────
@@ -689,15 +681,10 @@ with mp_face_mesh.FaceMesh(
         # Fixation tolerance, drawn in the same normalized space as the marker,
         # so "is the patient still looking straight ahead" is a question you can
         # answer by looking rather than by reading two decimals
-        if srv["calibrated"]:
-            box_h, box_v = SERVER_FIXATION_HALF_EXTENTS
-        else:
-            box_h = FIX_HALF_H / (2 * GAZE_HALF_H)
-            box_v = FIX_HALF_V / (2 * GAZE_HALF_V)
         cv2.rectangle(
             frame,
-            (int((0.5 - box_h) * img_w), int((0.5 - box_v) * img_h)),
-            (int((0.5 + box_h) * img_w), int((0.5 + box_v) * img_h)),
+            (int((0.5 - FIXATION_HALF_EXTENT) * img_w), int((0.5 - FIXATION_HALF_EXTENT) * img_h)),
+            (int((0.5 + FIXATION_HALF_EXTENT) * img_w), int((0.5 + FIXATION_HALF_EXTENT) * img_h)),
             (235, 235, 235),
             1,
         )

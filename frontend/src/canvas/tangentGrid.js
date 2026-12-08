@@ -98,12 +98,12 @@ export function drawGrid(canvas, opacity = 1) {
   return { cx, cy, scale }
 }
 
-export function drawDot(canvas, meta, xDeg, yDeg, color = 'white', sizeDeg = 0.5) {
+export function drawDot(canvas, meta, xDeg, yDeg, color = 'white', sizeDeg = 0.5, sizePercent = 100) {
   const ctx = canvas.getContext('2d')
   const { cx, cy, scale } = meta
   const px = cx + xDeg * scale
   const py = cy - yDeg * scale
-  const radius = Math.max(4, sizeDeg * scale * 2)
+  const radius = Math.max(4, sizeDeg * scale * 2) * (sizePercent / 100)
   ctx.beginPath()
   ctx.arc(px, py, radius, 0, Math.PI * 2)
   ctx.fillStyle = color

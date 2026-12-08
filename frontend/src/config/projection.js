@@ -3,6 +3,14 @@
 // by the Settings page's setup guide and the canvas settings panel.
 
 export const STIMULUS_COLOR_KEY = 'perivue_stimulus_color'
+export const STIMULUS_SIZE_KEY = 'perivue_stimulus_size_percent'
+export const STIMULUS_SIZE_OPTIONS = [50, 75, 100, 125, 150, 200]
+
+export function readStimulusSize() {
+  const percent = Number(readPref(STIMULUS_SIZE_KEY, 100))
+  return STIMULUS_SIZE_OPTIONS.includes(percent) ? percent : 100
+}
+
 export const TANGENT_OPACITY_KEY = 'perivue_tangent_opacity'
 export const VIEWING_DISTANCE_KEY = 'perivue_viewing_distance_cm'
 
