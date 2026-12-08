@@ -594,7 +594,7 @@ export default function TestScreen() {
   const currentPointIndexRef = useRef(0)        // drives the sequence client-side
   const kineticAnimRef      = useRef(null)
   const kineticPosRef       = useRef(null)
-  const responseWindowRef   = useRef(null)
+  const trialTimerRef   = useRef(null)
   const submittingRef       = useRef(false)
   const pulseAnimRef        = useRef(null)
 
@@ -831,25 +831,28 @@ export default function TestScreen() {
   // ── End active trial (cancel animation / timeout) ─────────────────────────
   const endTrial = useCallback(() => {
     trialActiveRef.current = false
+    trialStartRef.current = null
     kineticPosRef.current  = null
 
     if (kineticAnimRef.current) {
       cancelAnimationFrame(kineticAnimRef.current)
       kineticAnimRef.current = null
     }
-    if (responseWindowRef.current) {
-      clearTimeout(responseWindowRef.current)
-      responseWindowRef.current = null
+    if (trialTimerRef.current !== null) {
+      clearTimeout(trialTimerRef.current)
+      trialTimerRef.current = null
     }
     if (canvasRef.current) {
       gridMeta.current = drawGrid(canvasRef.current, tangentScreenOpacityRef.current / 100)
     }
   }, [])
 
+  useEffect(() => endTrial, [endTrial])
+
   // ── Static trial ──────────────────────────────────────────────────────────
   const runStaticTrial = useCallback((point) => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (!canvas || trialActiveRef.current || unmountedRef.current) return
     if (fixationPausedRef.current) return  // resume will re-run this point
 
     trialSizeRef.current = stimulusSizeRef.current
@@ -859,32 +862,32 @@ export default function TestScreen() {
     const color = stimulusCss(stimulusColorRef.current)
     const delay = 200 + Math.random() * 400
 
-    setTimeout(() => {
+    trialTimerRef.current = setTimeout(() => {
+      trialTimerRef.current = null
       if (!trialActiveRef.current) return
       drawDot(canvas, gridMeta.current, point.x_deg, point.y_deg, color, sizeDeg, trialSizeRef.current)
       trialStartRef.current = performance.now()
 
-      responseWindowRef.current = setTimeout(async () => {
+      trialTimerRef.current = setTimeout(async () => {
         if (!trialActiveRef.current) return
-        trialActiveRef.current = false
-        if (canvasRef.current) gridMeta.current = drawGrid(canvasRef.current, tangentScreenOpacityRef.current / 100)
+        endTrial()
         recordTrial(point, 'not_seen', null)
         await advanceOrFinish()
       }, 2000)
     }, delay)
-  }, [advanceOrFinish])
+  }, [advanceOrFinish, endTrial])
 
   useEffect(() => { runStaticTrialRef.current = runStaticTrial }, [runStaticTrial])
 
   // ── Kinetic trial ─────────────────────────────────────────────────────────
   const runKineticTrial = useCallback((point) => {
     const canvas = canvasRef.current
-    if (!canvas) return
+    if (!canvas || trialActiveRef.current || unmountedRef.current) return
     if (fixationPausedRef.current) return  // resume will re-run this point
 
     trialSizeRef.current = stimulusSizeRef.current
     trialActiveRef.current = true
-    trialStartRef.current  = performance.now()
+    trialStartRef.current  = null
 
     const { kinetic_speed_deg_per_sec: speedDegPerSec, stimulus_size_deg: sizeDeg } = DEFAULT_PROTOCOL_SETTINGS
     const color = stimulusCss(stimulusColorRef.current)
@@ -897,7 +900,10 @@ export default function TestScreen() {
 
     async function animate(timestamp) {
       if (!trialActiveRef.current) return
-      if (!lastTime) lastTime = timestamp
+      if (lastTime === null) {
+        lastTime = timestamp
+        trialStartRef.current = performance.now()
+      }
       const dt = (timestamp - lastTime) / 1000
       lastTime = timestamp
       currentRadius -= speedDegPerSec * dt
@@ -910,46 +916,34 @@ export default function TestScreen() {
       drawDot(canvas, gridMeta.current, xDeg, yDeg, color, sizeDeg, trialSizeRef.current)
 
       if (currentRadius <= 0) {
-        trialActiveRef.current = false
-        if (canvasRef.current) gridMeta.current = drawGrid(canvasRef.current, tangentScreenOpacityRef.current / 100)
+        endTrial()
         recordTrial(point, 'not_seen', null, null, null)
-        kineticPosRef.current = null
         await advanceOrFinish()
         return
       }
       kineticAnimRef.current = requestAnimationFrame(animate)
     }
 
-    setTimeout(() => {
+    trialTimerRef.current = setTimeout(() => {
+      trialTimerRef.current = null
       if (!trialActiveRef.current) return
       kineticAnimRef.current = requestAnimationFrame(animate)
     }, 300)
-  }, [advanceOrFinish])
+  }, [advanceOrFinish, endTrial])
 
   useEffect(() => { runKineticTrialRef.current = runKineticTrial }, [runKineticTrial])
 
   // ── Patient response (Space / Enter / mouse click) ────────────────────────
   const handleResponse = useCallback(async (e) => {
     if (e.code !== 'Space' && e.code !== 'Enter') return
-    if (!trialActiveRef.current) return
+    if (e.repeat || !trialActiveRef.current || trialStartRef.current === null) return
 
     e.preventDefault()
-    const responseTime = trialStartRef.current
-      ? Math.round(performance.now() - trialStartRef.current)
-      : null
+    const responseTime = Math.round(performance.now() - trialStartRef.current)
     const point = trialOrderRef.current[currentPointIndexRef.current]
     const pos   = kineticPosRef.current
 
-    trialActiveRef.current = false
-    if (kineticAnimRef.current) {
-      cancelAnimationFrame(kineticAnimRef.current)
-      kineticAnimRef.current = null
-    }
-    if (responseWindowRef.current) {
-      clearTimeout(responseWindowRef.current)
-      responseWindowRef.current = null
-    }
-    if (canvasRef.current) gridMeta.current = drawGrid(canvasRef.current, tangentScreenOpacityRef.current / 100)
+    endTrial()
 
     if (point?.point_type === 'kinetic' && pos) {
       recordTrial(
@@ -963,9 +957,8 @@ export default function TestScreen() {
       recordTrial(point, 'seen', responseTime)
     }
 
-    kineticPosRef.current = null
     await advanceOrFinish()
-  }, [advanceOrFinish])
+  }, [advanceOrFinish, endTrial])
 
   useEffect(() => {
     const handleMouseDown = (e) => {
@@ -1071,11 +1064,13 @@ export default function TestScreen() {
     if (!fixationPaused) return
 
     function resume() {
+      if (!fixationPausedRef.current) return
       fixationPausedRef.current = false
       setFixationPaused(false)
       // Small delay so a stray second press can't register as a false
       // "seen" on the repeated trial
-      setTimeout(() => {
+      trialTimerRef.current = setTimeout(() => {
+        trialTimerRef.current = null
         if (fixationPausedRef.current) return
         const point = trialOrderRef.current[currentPointIndexRef.current]
         if (!point) return

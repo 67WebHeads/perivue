@@ -460,6 +460,7 @@ function PrintableReport({ session, patient, runs }) {
   return (
     <div style={{
       width: 720,
+      overflowWrap: 'anywhere',
       padding: '32px 40px',
       fontFamily: '"Helvetica Neue", Arial, sans-serif',
       color: '#111',
@@ -476,7 +477,7 @@ function PrintableReport({ session, patient, runs }) {
       }}>
         <div>
           <div style={{ fontSize: 18, fontWeight: 700, color: '#2D4066', letterSpacing: 1 }}>
-            CEU EYE CLINIC
+            Perivue
           </div>
           <div style={{ fontSize: 10, color: '#555' }}>
             Centro Escolar University — Department of Optometry
@@ -809,33 +810,11 @@ export default function TestResults() {
     const margin = 24
     const contentW = pageW - margin * 2
     const contentH = pageH - margin * 2
-    const scaleFactor = contentW / canvas.width
-    const fullImgH = canvas.height * scaleFactor
-    if (fullImgH <= contentH) {
-      const imgData = canvas.toDataURL('image/jpeg', 0.85)
-      pdf.addImage(imgData, 'JPEG', margin, margin, contentW, fullImgH)
-    } else {
-      // Slice into pages
-      const sliceHeightPx = Math.floor(contentH / scaleFactor)
-      let yPx = 0
-      let firstPage = true
-      const sliceCanvas = document.createElement('canvas')
-      sliceCanvas.width = canvas.width
-      const ctx = sliceCanvas.getContext('2d')
-      while (yPx < canvas.height) {
-        const remaining = canvas.height - yPx
-        const h = Math.min(sliceHeightPx, remaining)
-        sliceCanvas.height = h
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(0, 0, canvas.width, h)
-        ctx.drawImage(canvas, 0, yPx, canvas.width, h, 0, 0, canvas.width, h)
-        const sliceData = sliceCanvas.toDataURL('image/jpeg', 0.85)
-        if (!firstPage) pdf.addPage()
-        pdf.addImage(sliceData, 'JPEG', margin, margin, contentW, h * scaleFactor)
-        firstPage = false
-        yPx += h
-      }
-    }
+    const scaleFactor = Math.min(contentW / canvas.width, contentH / canvas.height)
+    const width = canvas.width * scaleFactor
+    const height = canvas.height * scaleFactor
+    const imgData = canvas.toDataURL('image/jpeg', 0.95)
+    pdf.addImage(imgData, 'JPEG', (pageW - width) / 2, margin, width, height)
     const code = data?.patient?.patient_code || 'patient'
     const date = new Date(data?.session?.session_datetime || Date.now())
       .toISOString().split('T')[0]
