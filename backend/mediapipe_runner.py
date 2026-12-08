@@ -314,10 +314,10 @@ def estimate_gaze(avg_h, avg_v):
     return max(0.0, min(1.0, screen_x)), max(0.0, min(1.0, screen_y))
 
 
-# Mirrors FIXATION_WINDOW in visual_tests/views.py — once a calibration exists
+# Mirrors the calibrated half-extents in visual_tests/views.py — once a calibration exists
 # the server decides fixation from screen coordinates, so the preview has to
 # draw the server's window rather than this file's. Display only; keep in sync.
-SERVER_FIXATION_WINDOW = 0.12
+SERVER_FIXATION_HALF_EXTENTS = (0.185, 0.225)
 
 
 # ── POST to Django ────────────────────────────────────────────────────────────
@@ -690,7 +690,7 @@ with mp_face_mesh.FaceMesh(
         # so "is the patient still looking straight ahead" is a question you can
         # answer by looking rather than by reading two decimals
         if srv["calibrated"]:
-            box_h = box_v = SERVER_FIXATION_WINDOW
+            box_h, box_v = SERVER_FIXATION_HALF_EXTENTS
         else:
             box_h = FIX_HALF_H / (2 * GAZE_HALF_H)
             box_v = FIX_HALF_V / (2 * GAZE_HALF_V)
@@ -698,7 +698,7 @@ with mp_face_mesh.FaceMesh(
             frame,
             (int((0.5 - box_h) * img_w), int((0.5 - box_v) * img_h)),
             (int((0.5 + box_h) * img_w), int((0.5 + box_v) * img_h)),
-            (90, 90, 90),
+            (235, 235, 235),
             1,
         )
 
