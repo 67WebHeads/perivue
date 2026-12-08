@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { drawGrid, drawDot } from "../canvas/tangentGrid";
-import { stimulusCss } from "../config/projection";
+import { stimulusCss, readStimulusSize } from "../config/projection";
 
 // Live preview of the projected tangent screen and stimulus, drawn with the
 // same code as the test canvas. Used on the Settings page and in the test
@@ -13,7 +13,7 @@ const STATIC_POS = { xDeg: 14.14, yDeg: 14.14 }; // 20° out, upper right
 const KINETIC_ANGLE = 135; // moves in from the upper left
 const START_RADIUS = 35;
 
-export default function StimulusPreview({ opacity, color }) {
+export default function StimulusPreview({ opacity, color, sizePercent = readStimulusSize() }) {
   const [mode, setMode] = useState("static");
   const canvasRef = useRef(null);
   const wrapRef = useRef(null);
@@ -40,7 +40,7 @@ export default function StimulusPreview({ opacity, color }) {
       const meta = drawGrid(canvas, opacity / 100);
       const x = mode === "static" ? STATIC_POS.xDeg : radius * Math.cos(rad);
       const y = mode === "static" ? STATIC_POS.yDeg : radius * Math.sin(rad);
-      drawDot(canvas, meta, x, y, css, SIZE_DEG);
+      drawDot(canvas, meta, x, y, css, SIZE_DEG, sizePercent);
     }
 
     function tick(t) {
@@ -65,7 +65,7 @@ export default function StimulusPreview({ opacity, color }) {
       ro.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [opacity, color, mode]);
+  }, [opacity, color, mode, sizePercent]);
 
   const modeBtn = (value, label) => (
     <button

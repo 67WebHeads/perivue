@@ -13,6 +13,7 @@ import {
 } from '../../tracking/cameraMonitor'
 import {
   STIMULUS_COLORS, STIMULUS_COLOR_KEY, DEFAULT_STIMULUS_COLOR, TANGENT_OPACITY_KEY,
+  STIMULUS_SIZE_KEY, STIMULUS_SIZE_OPTIONS, readStimulusSize,
   stimulusCss, readPref, savePref, readViewingDistance, projectionFor,
 } from '../../config/projection'
 import { drawGrid, drawDot } from '../../canvas/tangentGrid'
@@ -97,6 +98,21 @@ function buildDefaultPoints() {
 
 const DEFAULT_POINTS = buildDefaultPoints()
 const TOTAL_POINTS = DEFAULT_POINTS.length  // 40
+
+function buildTrialOrder() {
+  function shuffledPhase(type) {
+    const phase = DEFAULT_POINTS.filter(point => point.point_type === type)
+    for (let i = phase.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const point = phase[i]
+      phase[i] = phase[j]
+      phase[j] = point
+    }
+    return phase
+  }
+
+  return [...shuffledPhase('kinetic'), ...shuffledPhase('static')]
+}
 
 // Five-point gaze calibration targets in normalized screen coordinates.
 const CALIBRATION_TARGETS = [
@@ -503,6 +519,9 @@ export default function TestScreen() {
   const [stimulusColor, setStimulusColor] = useState(
     () => readPref(STIMULUS_COLOR_KEY, DEFAULT_STIMULUS_COLOR)
   )
+  const [sizePercent, setSizePercent] = useState(readStimulusSize)
+  const stimulusSizeRef = useRef(sizePercent)
+  const trialSizeRef = useRef(sizePercent)
   const stimulusColorRef = useRef(stimulusColor)
   // Read once per canvas load; set on the Settings page's projector guide
   const [viewingDistance] = useState(readViewingDistance)
@@ -571,6 +590,7 @@ export default function TestScreen() {
   // ── Trial refs ────────────────────────────────────────────────────────────
   const trialActiveRef      = useRef(false)
   const trialStartRef       = useRef(null)
+  const trialOrderRef = useRef([])
   const currentPointIndexRef = useRef(0)        // drives the sequence client-side
   const kineticAnimRef      = useRef(null)
   const kineticPosRef       = useRef(null)
@@ -606,6 +626,13 @@ export default function TestScreen() {
     tangentScreenOpacityRef.current = nextOpacity
     savePref(TANGENT_OPACITY_KEY, nextOpacity)
     redrawGrid(canvasRef, gridMeta, nextOpacity / 100)
+  }
+
+  function handleSizeChange(e) {
+    const percent = Number(e.target.value)
+    setSizePercent(percent)
+    stimulusSizeRef.current = percent
+    savePref(STIMULUS_SIZE_KEY, percent)
   }
 
   // Applies from the next stimulus; each trial records the colour it used
@@ -772,7 +799,7 @@ export default function TestScreen() {
     currentPointIndexRef.current = nextIndex
     setProgress({ current: nextIndex + 1, total: TOTAL_POINTS })
 
-    const nextPoint = DEFAULT_POINTS[nextIndex]
+    const nextPoint = trialOrderRef.current[nextIndex]
     if (nextPoint.point_type === 'static') {
       runStaticTrialRef.current?.(nextPoint)
     } else {
@@ -792,6 +819,7 @@ export default function TestScreen() {
       start_radius_deg: point.start_radius_deg !== null ? String(point.start_radius_deg) : null,
       is_blindspot_check: point.is_blindspot_check,
       stimulus_color: stimulusColorRef.current,
+      stimulus_size_percent: trialSizeRef.current,
       result,
       response_time_ms: responseTimeMs,
       boundary_x_deg: boundaryX,
@@ -824,6 +852,7 @@ export default function TestScreen() {
     if (!canvas) return
     if (fixationPausedRef.current) return  // resume will re-run this point
 
+    trialSizeRef.current = stimulusSizeRef.current
     trialActiveRef.current = true
     trialStartRef.current  = null               // set after dot appears
     const { stimulus_size_deg: sizeDeg } = DEFAULT_PROTOCOL_SETTINGS
@@ -832,7 +861,7 @@ export default function TestScreen() {
 
     setTimeout(() => {
       if (!trialActiveRef.current) return
-      drawDot(canvas, gridMeta.current, point.x_deg, point.y_deg, color, sizeDeg)
+      drawDot(canvas, gridMeta.current, point.x_deg, point.y_deg, color, sizeDeg, trialSizeRef.current)
       trialStartRef.current = performance.now()
 
       responseWindowRef.current = setTimeout(async () => {
@@ -853,6 +882,7 @@ export default function TestScreen() {
     if (!canvas) return
     if (fixationPausedRef.current) return  // resume will re-run this point
 
+    trialSizeRef.current = stimulusSizeRef.current
     trialActiveRef.current = true
     trialStartRef.current  = performance.now()
 
@@ -877,7 +907,7 @@ export default function TestScreen() {
       kineticPosRef.current = { xDeg, yDeg }
 
       drawGrid(canvas, tangentScreenOpacityRef.current / 100)
-      drawDot(canvas, gridMeta.current, xDeg, yDeg, color, sizeDeg)
+      drawDot(canvas, gridMeta.current, xDeg, yDeg, color, sizeDeg, trialSizeRef.current)
 
       if (currentRadius <= 0) {
         trialActiveRef.current = false
@@ -907,7 +937,7 @@ export default function TestScreen() {
     const responseTime = trialStartRef.current
       ? Math.round(performance.now() - trialStartRef.current)
       : null
-    const point = DEFAULT_POINTS[currentPointIndexRef.current]
+    const point = trialOrderRef.current[currentPointIndexRef.current]
     const pos   = kineticPosRef.current
 
     trialActiveRef.current = false
@@ -1047,7 +1077,7 @@ export default function TestScreen() {
       // "seen" on the repeated trial
       setTimeout(() => {
         if (fixationPausedRef.current) return
-        const point = DEFAULT_POINTS[currentPointIndexRef.current]
+        const point = trialOrderRef.current[currentPointIndexRef.current]
         if (!point) return
         if (point.point_type === 'static') {
           runStaticTrialRef.current?.(point)
@@ -1348,6 +1378,7 @@ export default function TestScreen() {
     return new Promise((resolve) => {
       const canvas = canvasRef.current
       if (!canvas || unmountedRef.current) return resolve(null)
+      const practiceSizePercent = stimulusSizeRef.current
       const { stimulus_size_deg: sizeDeg } = DEFAULT_PROTOCOL_SETTINGS
       const color = stimulusCss(stimulusColorRef.current)
       let shownAt = null
@@ -1390,7 +1421,7 @@ export default function TestScreen() {
 
       showTimer = setTimeout(() => {
         if (target && canvasRef.current) {
-          drawDot(canvasRef.current, gridMeta.current, target.xDeg, target.yDeg, color, sizeDeg)
+          drawDot(canvasRef.current, gridMeta.current, target.xDeg, target.yDeg, color, sizeDeg, practiceSizePercent)
         }
         shownAt = performance.now()
         windowTimer = setTimeout(
@@ -1480,6 +1511,7 @@ export default function TestScreen() {
     // Reset local state for a fresh run. This has to come before calibration:
     // every calibration prompt is gated on !overlay, so calibrating with the
     // overlay still up runs the whole 5-dot sequence invisibly behind it.
+    trialOrderRef.current = buildTrialOrder()
     currentPointIndexRef.current = 0
     pendingTrialsRef.current = []
     setProgress({ current: 1, total: TOTAL_POINTS })
@@ -1538,7 +1570,7 @@ export default function TestScreen() {
     setStarted(true)
 
     // Kick off the first point immediately
-    const firstPoint = DEFAULT_POINTS[0]
+    const firstPoint = trialOrderRef.current[0]
     if (firstPoint.point_type === 'static') {
       runStaticTrialRef.current?.(firstPoint)
     } else {
@@ -1554,7 +1586,7 @@ export default function TestScreen() {
     await sayAndWait(LINES.resumed)
 
     // Resume from the current local point index
-    const point = DEFAULT_POINTS[currentPointIndexRef.current]
+    const point = trialOrderRef.current[currentPointIndexRef.current]
     if (point) {
       if (point.point_type === 'static') {
         runStaticTrialRef.current?.(point)
@@ -1951,7 +1983,7 @@ export default function TestScreen() {
             </div>
 
             <div className="mt-5">
-              <StimulusPreview opacity={tangentScreenOpacity} color={stimulusColor} />
+              <StimulusPreview opacity={tangentScreenOpacity} color={stimulusColor} sizePercent={sizePercent} />
             </div>
 
             <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
@@ -1977,6 +2009,24 @@ export default function TestScreen() {
                 <span>0%</span>
                 <span>100%</span>
               </div>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+              <label htmlFor="stimulus-size" className="text-xs font-medium text-white/65">
+                Stimulus size
+              </label>
+              <select
+                id="stimulus-size"
+                value={sizePercent}
+                onChange={handleSizeChange}
+                className="rounded-lg border border-white/15 bg-[#15152a] px-2 py-1 text-xs text-white/80"
+              >
+                {STIMULUS_SIZE_OPTIONS.map(percent => (
+                  <option key={percent} value={percent}>
+                    {percent}%{percent === 100 ? ' (default)' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">

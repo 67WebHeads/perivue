@@ -490,6 +490,7 @@ class TrialResultBatchView(APIView):
                 "start_radius_deg": t.get("start_radius_deg"),
                 "is_blindspot_check": t.get("is_blindspot_check", False),
                 "stimulus_color": t.get("stimulus_color"),
+                "stimulus_size_percent": t.get("stimulus_size_percent", 100),
                 "result": t.get("result"),
                 "response_time_ms": t.get("response_time_ms"),
                 "boundary_x_deg": t.get("boundary_x_deg"),
