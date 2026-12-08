@@ -256,6 +256,7 @@ export function startBrowserTracker({ runId, eye, apiBase, onStatus, getPreviewC
   let emaH = null
   let emaV = null
   let faceDetected = false
+  let baselineLocked = false
   let baselineH = null
   let baselineV = null
   let baselineContrast = null
@@ -486,7 +487,7 @@ export function startBrowserTracker({ runId, eye, apiBase, onStatus, getPreviewC
       if (blinking || occluded) {
         // Ratios are meaningless — hold the last gaze, report no reading so
         // calibration never samples a guess
-        faceDetected = emaH !== null && !occluded
+        faceDetected = false
         if (t - lastGoodTime >= BAD_THRESHOLD_SECS) currentlyFixating = false
       } else {
         const [rawH, rawV] = getRatios(lm, specs, w, h)
@@ -511,7 +512,7 @@ export function startBrowserTracker({ runId, eye, apiBase, onStatus, getPreviewC
           // Creep the center toward where they're looking — only inside the
           // window, and frozen once calibrated (the saved mapping is expressed
           // in these baseline-relative ratios)
-          if (fixating && !server.calibrated) {
+          if (fixating && !baselineLocked && !server.calibrated) {
             baselineH += BASELINE_ADAPT * (avgH - 0.5)
             baselineV += BASELINE_ADAPT * (avgV - 0.5)
           }
@@ -686,6 +687,9 @@ export function startBrowserTracker({ runId, eye, apiBase, onStatus, getPreviewC
   start()
 
   return {
+    setBaselineLocked(locked) {
+      baselineLocked = locked
+    },
     stop() {
       stopped = true
       cancelFrame()

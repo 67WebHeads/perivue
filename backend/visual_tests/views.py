@@ -535,11 +535,7 @@ MIN_CALIBRATION_SPAN = 0.01
 
 
 def _calibration_spans(calibration):
-    """
-    (h_span, v_span, center_h, center_v) for a 5-point calibration, or None if
-    it is malformed. Spans are the raw-ratio distance between dot pairs that
-    sit half a screen apart; they are what sets the gain.
-    """
+    """Return low, centre and high (reading, screen position) anchors for each axis."""
     try:
         points = calibration.get("points") or []
         if len(points) != 5:
@@ -565,13 +561,22 @@ def _calibration_spans(calibration):
         if not (left and right and top and bottom):
             return None
 
-        h_left = sum(p["h"] for p in left) / len(left)
-        h_right = sum(p["h"] for p in right) / len(right)
-        v_top = sum(p["v"] for p in top) / len(top)
-        v_bottom = sum(p["v"] for p in bottom) / len(bottom)
-        return (h_right - h_left, v_bottom - v_top, center["h"], center["v"])
+        def axis(left_points, right_points, raw, screen):
+            def anchor(group):
+                return tuple(sum(p[k] for p in group) / len(group) for k in (raw, screen))
+
+            return anchor(left_points), (center[raw], center[screen]), anchor(right_points)
+
+        return axis(left, right, "h", "sx"), axis(top, bottom, "v", "sy")
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def _usable_axis(axis):
+    (low, _), (center, _), (high, _) = axis
+    # Both directions must produce distinguishable movement around the centre.
+    return ((center - low) * (high - center) > 0
+            and min(abs(center - low), abs(high - center)) >= MIN_CALIBRATION_SPAN / 2)
 
 
 def _apply_calibration(calibration, raw_h, raw_v):
@@ -584,15 +589,17 @@ def _apply_calibration(calibration, raw_h, raw_v):
         spans = _calibration_spans(calibration)
         if spans is None:
             return None
-        h_span, v_span, ch, cv = spans
-
-        if abs(h_span) < MIN_CALIBRATION_SPAN or abs(v_span) < MIN_CALIBRATION_SPAN:
+        if not all(_usable_axis(axis) for axis in spans):
             return None
 
-        gaze_x = 0.5 + (raw_h - ch) * 0.5 / h_span
-        gaze_y = 0.5 + (raw_v - cv) * 0.5 / v_span
-        gaze_x = max(0.0, min(1.0, gaze_x))
-        gaze_y = max(0.0, min(1.0, gaze_y))
+        def interpolate(axis, reading):
+            low, (origin, middle), high = axis
+            end, edge = high if (reading - origin) * (high[0] - origin) >= 0 else low
+            position = middle + (reading - origin) * (edge - middle) / (end - origin)
+            return max(0.0, min(1.0, position))
+
+        gaze_x = interpolate(spans[0], raw_h)
+        gaze_y = interpolate(spans[1], raw_v)
 
         fixating = (
             abs(gaze_x - 0.5) <= FIXATION_WINDOW
@@ -686,11 +693,8 @@ class RunCalibrationView(APIView):
                 {"error": "points must include both left/right and top/bottom dots."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        h_span, v_span, _, _ = spans
-        usable = (
-            abs(h_span) >= MIN_CALIBRATION_SPAN
-            and abs(v_span) >= MIN_CALIBRATION_SPAN
-        )
+        h_span, v_span = (axis[2][0] - axis[0][0] for axis in spans)
+        usable = all(_usable_axis(axis) for axis in spans)
 
         run.gaze_calibration = candidate
         run.save(update_fields=["gaze_calibration"])
