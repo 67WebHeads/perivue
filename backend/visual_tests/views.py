@@ -592,14 +592,21 @@ def _apply_calibration(calibration, raw_h, raw_v):
         if not all(_usable_axis(axis) for axis in spans):
             return None
 
-        def interpolate(axis, reading):
+        def interpolate(axis, reading, limit_downward_gain=False):
             low, (origin, middle), high = axis
             end, edge = high if (reading - origin) * (high[0] - origin) >= 0 else low
-            position = middle + (reading - origin) * (edge - middle) / (end - origin)
+            gain = (edge - middle) / (end - origin)
+            if limit_downward_gain and edge > middle:
+                # A bottom sample close to centre can magnify small lid movements.
+                # Bound its sensitivity by the gain across the full vertical range.
+                full_gain = (high[1] - low[1]) / (high[0] - low[0])
+                if abs(gain) > abs(full_gain):
+                    gain = full_gain
+            position = middle + (reading - origin) * gain
             return max(0.0, min(1.0, position))
 
         gaze_x = interpolate(spans[0], raw_h)
-        gaze_y = interpolate(spans[1], raw_v)
+        gaze_y = interpolate(spans[1], raw_v, limit_downward_gain=True)
 
         fixating = (
             abs(gaze_x - 0.5) <= FIXATION_WINDOW
